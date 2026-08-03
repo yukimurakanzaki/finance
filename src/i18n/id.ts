@@ -362,6 +362,12 @@ export const id: Translations = {
     weekendAllocationMonthly: 'Alokasi akhir pekan (Rp, bulanan)',
     weekendExplainer:
       'Pengeluaran akhir pekan dipisahkan lebih dulu, agar batas hari kerja Anda akurat. Gauge aman-untuk-dibelanjakan membagi sisanya dengan hari kerja yang tersisa.',
+    setupTakeHomeHint:
+      'Yang masuk ke rekening setelah pajak dan BPJS. Menentukan rasio tabungan Anda.',
+    setupAllowanceHint:
+      'Pipe dan tagihan sudah dipotong. Ini yang tersisa untuk Anda belanjakan.',
+    setupWeekendHint:
+      'Dipisahkan dulu, agar batas hari kerja Anda jujur.',
     continueButton: 'Lanjut',
     finishSetup: 'Selesaikan setup',
     finishQuickSetup: 'Selesaikan setup cepat',

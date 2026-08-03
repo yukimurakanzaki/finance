@@ -352,6 +352,14 @@ export interface Translations {
     monthlyPersonalPoolRequired: string
     weekendAllocationMonthly: string
     weekendExplainer: string
+    // Path 2 setup sheet — live-preview variant of the three money fields.
+    // The full-setup explainers above are paragraph-length and explain the
+    // mechanism in detail; the setup-sheet hints are one-liners that sit
+    // under the field while the user types, alongside the live preview
+    // block. Different shape, different key, same translation cycle.
+    setupTakeHomeHint: string
+    setupAllowanceHint: string
+    setupWeekendHint: string
     continueButton: string
     finishSetup: string
     finishQuickSetup: string

@@ -7,6 +7,7 @@ import { incomeEventsRepo } from '@db/repositories/incomeEvents.repo'
 import { recurringRepo } from '@db/repositories/recurringItems.repo'
 import { settingsRepo } from '@db/repositories/settings.repo'
 import type { AccountType, AssetType, Lane, RecurringKind } from '@db/types'
+import { SafeToSpendSetupSheet } from '@features/setup/SafeToSpendSetupSheet'
 import { useI18n } from '@i18n/index'
 import { formatRpInput, parseRpInput } from '@lib/currency'
 import { todayISO } from '@lib/dates'
@@ -140,30 +141,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     loaded,
   ])
 
-  // Quick path only: its single money field is the optional starting balance.
-  // Validate it BEFORE writing anything so a malformed amount surfaces an error
-  // instead of being silently coerced to a wrong opening balance. (The full path
-  // does its own, broader validation of the income/allowance/pipe fields inline
-  // in handleFinish — same PAIN-POINTS T5 rationale, more fields.)
-  function validateMoney():
-    | { openingBalance: number | null; ok: true }
-    | { ok: false } {
-    const invalid: string[] = []
-    const money = (label: string, raw: string): number | null => {
-      if (!raw.trim()) return null
-      const n = parseRpInput(raw)
-      if (n === null) invalid.push(label)
-      return n
-    }
-    const openingBalance = money(t.forms.currentBalanceLabel, startingBalance)
-    if (invalid.length > 0) {
-      setFinishError(
-        t.forms.checkAmountsError.replace('{items}', invalid.join(', ')),
-      )
-      return { ok: false }
-    }
-    return { ok: true, openingBalance }
-  }
+  // Path 2 wiring note: the Quick setup path now renders
+  // SafeToSpendSetupSheet (see the `mode === 'quick'` branch below), which
+  // owns its own validation, writes, rollback, and Finish button. The legacy
+  // `handleQuickFinish` + `validateMoney` helpers are intentionally removed
+  // — accounts are now added separately, from any other path (e.g. the
+  // More tab), not as a step of Quick setup. The full setup path below is
+  // unchanged.
 
   // Anchor the opening balance to YESTERDAY: deriveBalance ignores transactions
   // dated on-or-before the anchor day, and a brand-new account has no earlier
@@ -209,33 +193,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
     onComplete()
   }
 
-  // O2 quick path: writes ONLY the first account (name + optional starting
-  // balance) via the same accountsRepo.create the full path uses, then flips
-  // the same 'setup_complete' flag App.tsx's useSetupComplete gate checks.
-  // Income, pipe, DPLK, and allowance are left unset — useSafeToSpend already
-  // treats a missing `allowance` row as its documented null state (returns
-  // `null`, not a crash), and SafeToSpendScreen/TodayScreen point the user at
-  // More → Allowance / Income Log (B4) to fill those in later.
-  async function handleQuickFinish() {
-    const validated = validateMoney()
-    if (!validated.ok) return
-    setFinishError(null)
-    setSaving(true)
-    let accountId: string | null = null
-    try {
-      accountId = await createFirstAccount(todayISO(), validated.openingBalance)
-      await finishCommon()
-    } catch (err) {
-      console.error('[onboarding] quick-finish failed, rolling back', err)
-      // Same rollback contract as handleFinish: finishCommon can throw AFTER
-      // the account exists, and the retry would then create a second one.
-      if (accountId !== null) await accountsRepo.remove(accountId)
-      setFinishError(
-        `Couldn't save — ${err instanceof Error ? err.message : 'unknown error'}. Try again.`,
-      )
-      setSaving(false)
-    }
-  }
+  // Path 2 wiring note: the Quick setup path now renders
+  // SafeToSpendSetupSheet (see the `mode === 'quick'` branch below), which
+  // owns its own validation, writes, rollback, and Finish button. The legacy
+  // `handleQuickFinish` + `validateMoney` helpers are intentionally removed
+  // — accounts are now added separately, from any other path (e.g. the
+  // More tab), not as a step of Quick setup. The full setup path below is
+  // unchanged.
 
   async function handleFinish() {
     // Validate every non-empty money field BEFORE writing anything — a silent
@@ -444,78 +408,13 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         )}
 
         {mode === 'quick' && (
-          <>
-            <StepHeader
-              title={t.onboarding.firstAccountTitle}
-              sub={t.onboarding.firstAccountSubQuick}
-            />
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--space-3)',
-              }}
-            >
-              <Field label={`${t.forms.accountName} *`}>
-                <Input
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  placeholder={`${t.forms.egPrefix}BCA Tabungan`}
-                />
-              </Field>
-              <Field label={t.forms.institution}>
-                <Input
-                  value={accountInstitution}
-                  onChange={(e) => setAccountInstitution(e.target.value)}
-                  placeholder={`${t.forms.egPrefix}BCA`}
-                />
-              </Field>
-              <Field label={t.forms.accountType}>
-                <Select
-                  value={accountType}
-                  onChange={(e) =>
-                    setAccountType(e.target.value as AccountType)
-                  }
-                >
-                  <option value="bank">{t.onboarding.bankAccountOption}</option>
-                  <option value="digital_wallet">
-                    {t.onboarding.digitalWalletOption}
-                  </option>
-                  <option value="cash">{t.onboarding.cashOption}</option>
-                </Select>
-              </Field>
-              <Field label={t.onboarding.currentBalanceRp}>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  mono
-                  placeholder={`${t.forms.egPrefix}3.500.000`}
-                  value={startingBalance}
-                  onChange={(e) =>
-                    setStartingBalance(formatRpInput(e.target.value))
-                  }
-                />
-              </Field>
-              <div
-                style={{
-                  fontSize: 'var(--text-caption)',
-                  color: 'var(--ink-3)',
-                  lineHeight: 1.6,
-                }}
-              >
-                {t.onboarding.balanceOptionalNote}
-              </div>
-              <div
-                style={{
-                  fontSize: 'var(--text-caption)',
-                  color: 'var(--ink-3)',
-                  lineHeight: 1.6,
-                }}
-              >
-                {t.onboarding.addLaterNote}
-              </div>
-            </div>
-          </>
+          // Path 2 setup sheet replaces the legacy "first account" sheet
+          // (docs/plans/2026-08-01-safe-to-spend-setup-with-preview.md §F).
+          // The sheet is self-contained: own state, own validation, own
+          // rollback — calls `onComplete` (= the App shell's `markDone`,
+          // which flips `ready` so the user lands on the Today tab) after
+          // both writes succeed. The full-setup path below is untouched.
+          <SafeToSpendSetupSheet onComplete={onComplete} />
         )}
 
         {mode === 'full' && step === 1 && (
@@ -845,15 +744,11 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
                 {saving ? t.reconcile.importing : t.onboarding.finishSetup}
               </Btn>
             )}
-            {mode === 'quick' && (
-              <Btn
-                style={{ flex: 2 }}
-                onClick={handleQuickFinish}
-                disabled={saving || !accountName.trim()}
-              >
-                {saving ? t.reconcile.importing : t.onboarding.finishQuickSetup}
-              </Btn>
-            )}
+            {/* Quick path's own Finish button lives inside
+                SafeToSpendSetupSheet (see the `mode === 'quick'` branch
+                above). The wrapper `<div>` is still rendered so the
+                marginTop: 'auto' on the full-path buttons keeps the
+                last-step button pinned to the bottom. */}
           </div>
         )}
       </div>

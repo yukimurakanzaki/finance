@@ -358,6 +358,12 @@ export const en: Translations = {
     weekendAllocationMonthly: 'Weekend allocation (Rp, monthly)',
     weekendExplainer:
       "Weekend spend is carved out first, so your workweek ceiling is honest. The safe-to-spend gauge divides what's left by remaining workdays.",
+    setupTakeHomeHint:
+      'What lands in your bank after tax and BPJS. Drives your savings rate.',
+    setupAllowanceHint:
+      'Pipes and bills are already carved out. This is what YOU have left to spend.',
+    setupWeekendHint:
+      'Carved out first so your workweek ceiling is honest.',
     continueButton: 'Continue',
     finishSetup: 'Finish setup',
     finishQuickSetup: 'Finish quick setup',
