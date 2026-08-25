@@ -15,6 +15,7 @@
 // needing a DOM.
 import { Btn, Field, Input } from '@components/FormField'
 import { db } from '@db/db'
+import type { Allowance } from '@db/types'
 import { allowanceRepo } from '@db/repositories/allowance.repo'
 import { incomeEventsRepo } from '@db/repositories/incomeEvents.repo'
 import { settingsRepo } from '@db/repositories/settings.repo'
@@ -97,7 +98,7 @@ export function validateSetupInput(
 // `writeSetup` can use it via a test seam.
 interface TrackedWrites {
   incomeId: string | null
-  previousAllowance: Record<string, unknown> | undefined
+  previousAllowance: Allowance | undefined
   allowanceWritten: boolean
 }
 
@@ -127,9 +128,7 @@ export async function writeSetup(
     // so a rollback can restore the exact state the user had. First-time
     // setup means this is usually undefined, but the "track and roll
     // back" contract is what the existing wizard enforces — match it.
-    written.previousAllowance = (await db.allowance.get('local')) as
-      | Record<string, unknown>
-      | undefined
+    written.previousAllowance = await db.allowance.get('local')
 
     // Income first, then allowance. Order matches the existing wizard's
     // handleFinish so a future cross-wizard audit reads top-to-bottom in
@@ -171,9 +170,7 @@ export async function writeSetup(
       // previous state, or clear the table if there wasn't one.
       rollbackTasks.push(
         written.previousAllowance
-          ? db.allowance.put(
-              written.previousAllowance as Parameters<typeof db.allowance.put>[0],
-            )
+          ? db.allowance.put(written.previousAllowance)
           : db.allowance.delete('local'),
       )
     }

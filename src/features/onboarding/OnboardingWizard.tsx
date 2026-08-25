@@ -166,14 +166,6 @@ export function OnboardingWizard({ onComplete, initialStep }: OnboardingWizardPr
     loaded,
   ])
 
-  // Path 2 wiring note: the Quick setup path now renders
-  // SafeToSpendSetupSheet (see the `mode === 'quick'` branch below), which
-  // owns its own validation, writes, rollback, and Finish button. The legacy
-  // `handleQuickFinish` + `validateMoney` helpers are intentionally removed
-  // — accounts are now added separately, from any other path (e.g. the
-  // More tab), not as a step of Quick setup. The full setup path below is
-  // unchanged.
-
   // Anchor the opening balance to YESTERDAY: deriveBalance ignores transactions
   // dated on-or-before the anchor day, and a brand-new account has no earlier
   // transactions — so a day-zero anchor of today would silently exclude the
