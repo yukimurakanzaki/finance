@@ -1,128 +1,111 @@
 # Current Session
 
-**Date:** 2026-08-03
-**Agent:** Hermes
+**Date:** 2026-08-25
 **Branch:** `claude/fi-dashboard-safe-to-spend-ot3w4b`
-**Status:** Path 2 safe-to-spend setup shipped; 439/439 tests green.
+**Status:** Path 2 setup merged with T5 onboarding; browser walkthrough done.
 
 ---
 
 ## Summary
 
-Built the live-preview safe-to-spend setup per
-`docs/plans/2026-08-01-safe-to-spend-setup-with-preview.md`. The Quick
-setup's "first account" sheet is replaced by a new 3-field sheet (take-home,
-monthly allowance, weekend) with a live preview that recomputes the daily
-ceiling on every keystroke. Finish writes 1 allowance row + 1 seed income
-row with rollback on partial failure. Full setup flow is untouched.
+Merged `origin/claude/fi-dashboard-safe-to-spend-ot3w4b` (which had gained the
+T5 onboarding work via PR #57) into the local path-2 commit, then verified the
+Quick setup flow in a real browser for the first time.
 
-## Files Changed
+Two lines of work now sit on this branch:
 
-- `src/engine/safeToSpend.ts` — added `previewSafeToSpend()`,
-  `PreviewSafeToSpendInput`, `PreviewSafeToSpendResult`. Same math chain as
-  `computeSafeToSpend` (integer rupiah, no floats, weekend floored at 0,
-  workdaysRemaining=0 → todayCeiling=0) but stripped of the inputs that
-  are empty at first registration (`spendThisWeek`, `activeRecurringItems`).
-- `src/engine/safeToSpend.preview.test.ts` *(new)* — 6 golden tests: empty,
-  baseline, weekend>allowance, weekend day (workdays=0), negative weekend,
-  deterministic.
-- `src/features/setup/SafeToSpendPreview.tsx` *(new)* — pure render, takes
-  `monthlyAllowance` + `weekendAllocation` props, recomputes via the engine
-  on each render. 3-line null-state hint when allowance is 0; otherwise
-  renders the live ceiling formatted with `formatRp`. Amber-tinted callout
-  to match the gauge.
-- `src/features/setup/SafeToSpendSetupSheet.tsx` *(new)* — 3 fields with
-  caption hints, live preview, Finish button. Validates with `parseRpInput`,
-  blocks on empty take-home/allowance, rolls back partial writes on
-  failure (mirrors `OnboardingWizard.handleFinish` contract). Exposes
-  `validateSetupInput()` and `writeSetup()` as named exports so the
-  integration test exercises the same wiring without needing a DOM.
-- `src/features/setup/SafeToSpendSetupSheet.test.tsx` *(new)* — 11 tests
-  covering `validateSetupInput` (5 empty/partial/valid cases) and
-  `writeSetup` (4 success/rollback/restore-previous cases) + 2 wiring
-  cross-checks. The repo has no DOM test environment (no jsdom/happy-dom
-  installed, and "no new dependencies" was a constraint of the ticket),
-  so the test exercises the same business logic the component drives
-  directly. The "live preview" wiring is golden-tested via the engine
-  suite next door.
-- `src/features/onboarding/OnboardingWizard.tsx` — when `mode === 'quick'`,
-  render `<SafeToSpendSetupSheet onComplete={onComplete} />` instead of
-  the legacy 4-field account sheet. Removed the now-dead
-  `handleQuickFinish` + `validateMoney` helpers and the Quick path's
-  Finish button. The full-setup flow (steps 1-4) is byte-identical to
-  the pre-change state.
-- `src/i18n/types.ts` + `src/i18n/en.ts` + `src/i18n/id.ts` — added 3 hint
-  keys (`setupTakeHomeHint`, `setupAllowanceHint`, `setupWeekendHint`) in
-  lockstep. EN and ID localized. Field labels and titles reuse existing
-  `t.onboarding.*` keys; preview copy is hardcoded English in v1 per spec.
+1. **Path 2 — live-preview safe-to-spend setup** (`95ee01e`, this session's
+   local commit). Quick setup's "first account" sheet is replaced by a 3-field
+   sheet (take-home, monthly allowance, weekend) with a preview that recomputes
+   the daily ceiling on every keystroke. Finish writes 1 allowance row + 1 seed
+   income row with rollback on partial failure. Full setup untouched.
 
-## Why
+2. **T5 — onboarding state, snooze, wizard entry step** (PR #57, merged
+   remotely). `resolveWizardStep`, `onboardingSnooze`, `activeTab` jump target,
+   plus the `CLAUDE.md` correction below.
 
-- Path 2 of the onboarding redesign (plan §"One job"): a brand-new user
-  answers three money fields, watches a live preview, and lands on the
-  Today screen with a working safe-to-spend gauge — the single product
-  question this app exists to answer.
-- Live preview shows the *ceiling*, not "remaining", because at first
-  registration there is no spending yet (plan §"Decisions locked").
-- Weekend is optional, defaults to 0, so a user who doesn't separate
-  weekend spend can still finish.
-- The component is pure: validation, writes, and rollback are exported
-  pure-ish functions, so the component itself is just wiring. The
-  existing `useSafeToSpend` hook picks up the new rows automatically
-  (untouched, per spec).
+## The merge
 
-## Judgment Calls
+Only `docs/session.md` conflicted (two handoffs describing different work — this
+file is the resolution). `OnboardingWizard.tsx` auto-merged cleanly and was
+read line-by-line afterwards to confirm the semantics survived: T5's
+`resolveWizardStep` and entry-step logic are intact, and the `mode === 'quick'`
+branch renders `<SafeToSpendSetupSheet>` as path 2 intended. Every step body is
+still gated on `mode === 'full'`, so a T5 jump into a step number cannot
+resurrect the legacy quick-path sheet.
 
-- **Integration test approach**: the spec says "Type a number → preview
-  updates" via the React component, but no jsdom/happy-dom is installed
-  and the ticket forbids new dependencies. I refactored the validation
-  + write logic into named exports (`validateSetupInput`, `writeSetup`)
-  and tested them directly. The "live preview" wiring is verified by
-  the engine golden test for `previewSafeToSpend` and the cross-check
-  block in the integration test. Documented inline in the test file.
-- **Income write shape**: mirrors the existing
-  `OnboardingWizard.handleFinish` income write (date=today, gross=0,
-  take_home_net=user input, delta_vs_prev=null, routed_to_pipe=0,
-  routed_to_lifestyle=allowance, note='Onboarding', source='seed').
-  Path 2 doesn't collect gross/pipes, so those are 0.
-- **Allowance write order**: wrote income first, then allowance — same
-  order as the existing `handleFinish` so a future cross-wizard audit
-  reads top-to-bottom in the same shape. The rollback branch captures
-  the previous allowance row BEFORE the put() so it can restore the
-  exact pre-write state on failure (tested: "rolls back to a
-  pre-existing allowance row instead of dropping it").
-- **No back button on the sheet**: the existing wizard's "Choose" mode
-  is a separate sibling screen; if the user wants to switch to Full
-  setup they restart the wizard. Spec doesn't ask for an in-sheet
-  back button.
-- **StepHeader is duplicated** (not exported from OnboardingWizard): the
-  wizard's StepHeader is a closure-bound internal helper. Lifting it
-  to a shared module for one extra caller is a bigger refactor than
-  this ticket warrants. The shape matches the wizard's call so the
-  Quick setup path looks identical.
+Also removed a duplicated "Path 2 wiring note" comment block in
+`OnboardingWizard.tsx` — it was copy-pasted twice in `95ee01e` (once above
+`createFirstAccount`, once above `handleFinish`). Kept the one above
+`handleFinish`, where the removed helpers used to live.
 
-## Out of Scope (per spec, not touched)
+## The type gate was vacuous — re-verified
 
-- `src/hooks/useSafeToSpend.ts` — picks up new rows automatically.
-- `src/features/budget/weekly/SafeToSpendScreen.tsx` — gauge UI unchanged.
-- `src/db/repositories/allowance.repo.ts` — `set()` already correct.
-- The 4-step Full setup flow in `OnboardingWizard.tsx` — unchanged.
-- 3-tile welcome screen redesign, `=== ONBOARDING STATE ===` system
-  prompt, snooze UX, preview i18n translation.
+T5's session note found that `npx tsc --noEmit` is a **silent no-op** here: the
+root `tsconfig.json` is `"files": []` plus project references, so plain `tsc`
+resolves zero inputs and always exits 0. The correct command is
+`npx tsc -b --noEmit`.
+
+Path 2 (`95ee01e`) was originally verified with the no-op command, so its
+"tsc clean" claim was unearned. Re-checked this session with `tsc -b --noEmit`
+against the merged tree — genuinely clean.
+
+## Browser walkthrough — path 2, first real run
+
+The live UI is behind Supabase sign-in → PIN → AppShell, so the sheet was driven
+directly through a throwaway Vite entry page (deleted afterwards; the tree is
+clean). What was confirmed on Tue 2026-08-25:
+
+| check | result |
+|---|---|
+| Sheet renders (3 fields, hints, preview, Finish) | pass |
+| Null state before input | "Fill in take-home and monthly allowance…" |
+| Preview after allowance `2.500.000` | ~ Rp 156.250/workday, 4 workdays left |
+| Preview after weekend `800.000` | ~ Rp 106.250/workday, 4 workdays left |
+| Finish with take-home empty | blocked, no write, error names the field |
+| Finish with all three filled | `onComplete` fired |
+| Dexie after Finish | 1 allowance row, 1 income row, `setup_complete=true` |
+| Console / server errors | none |
+
+Ceiling math checks by hand: (2.500.000 − 800.000) ÷ 4 weeks ÷ 4 workdays =
+106.250.
+
+**Preview-vs-gauge parity** — the one thing the browser cannot show behind the
+auth wall — was proven with a scratch test (since deleted): feeding the
+persisted allowance into the real `computeSafeToSpend` (no recurring items, 0
+spend) returns the same `todayCeiling`, `weekPool`, and `remainingWorkdays` as
+`previewSafeToSpend`. The preview does not over-promise relative to the gauge.
 
 ## Verification
 
-- `npx tsc --noEmit` — clean
-- `npx vitest run` — 43 files, 439 tests pass (422 existing + 17 new)
-- `npx biome lint src` — same 224 errors / 2 warnings before and after
-  this change; no new errors in any touched file
-- One commit: `feat(setup): live-preview safe-to-spend onboarding (path 2)`
-- No push, no PR (per instruction — review first)
+- `npx tsc -b --noEmit` — clean (the real gate, not the no-op form)
+- `npx vitest run` — green
+- `npx biome lint src` — no new errors in touched files
+- Dev-DB rows written during the walkthrough were cleared afterwards, so a
+  fresh `npm run dev` still starts un-onboarded
 
-## Suggested Next Task
+## Still unverified
 
-Open the dev server, sign in fresh, walk through Quick setup, verify the
-preview updates as you type, and confirm the Today gauge shows the right
-ceiling after Finish. Then either:
-- Build the 3-tile welcome screen (paths ①/②/③) — separate UX ticket
-- Add the `=== ONBOARDING STATE ===` system-prompt section (Sprint 1 T5)
+The wizard-level wiring — that `mode === 'quick'` is actually reachable from the
+live entry picker, and that the Today tab renders after `onComplete` — is behind
+the auth wall and needs a signed-in pass.
+
+## Remaining Tasks
+
+- Sprint 1 queue: `docs/plans/2026-07-25-sprint-1-builder-brief.md` — Task 2
+  (overdraft split), Task 3 (Explain My Number), Task 4 (import reliability)
+  still open. Task 1 and Task 5 have landed.
+- Run the chat error-classification UAT
+  (`docs/uat-chat-error-classification-v3.md`) — needs
+  `supabase functions deploy anthropic-proxy` first.
+- 3-tile welcome screen (paths ①/②/③) — separate UX ticket, unstarted.
+- Preview copy is hardcoded English in v1; translate once stable.
+
+## Known Issues / Risks
+
+- Treat any "tsc clean" claim in commits before `b25a998` as unverified — a
+  retroactive check of the three main candidates came back clean, so nothing
+  appears to have slipped through in practice.
+- ~220 pre-existing biome lint errors remain out of scope (untouched files).
+- `npx biome check src` reports ~408 on a Windows checkout; the extra ~188 are
+  CRLF artifacts, not code problems. Prefer `biome lint`.
