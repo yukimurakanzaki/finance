@@ -133,6 +133,63 @@ export function computeSafeToSpend(
   }
 }
 
+// Path 2 setup preview (docs/plans/2026-08-01-safe-to-spend-setup-with-preview.md
+// §B). At first registration the user has no spending yet, so the gauge will
+// show the *ceiling* — not "remaining". This is the same derivation the on-screen
+// safe-to-spend gauge uses (computeSafeToSpend), stripped of the inputs that
+// are empty at setup time (spendThisWeek, activeRecurringItems). The personal
+// allowance is already net of bills/subs/PYF; only the weekend carve-out comes
+// out here, matching the gauge's `monthlyDiscretionary` chain.
+export interface PreviewSafeToSpendInput {
+  /** Integer rupiah, may be 0. From the monthly-allowance field. */
+  monthlyAllowance: number
+  /** Integer rupiah, may be 0. From the weekend-allocation field. */
+  weekendAllocation: number
+  /** For weeksInMonth + workdaysRemaining — kept injectable so tests are deterministic. */
+  today: Date
+}
+
+export interface PreviewSafeToSpendResult {
+  weeksInMonth: number
+  workdaysRemaining: number
+  /** monthlyAllowance − weekendAllocation, floored at 0. */
+  monthlyDiscretionary: number
+  /** monthlyDiscretionary ÷ weeksInMonth. */
+  weekPool: number
+  /** weekPool ÷ workdaysRemaining (0 if workdaysRemaining === 0). */
+  todayCeiling: number
+  /** True if either input is 0 / invalid — caller shows the fill-in hint. */
+  isNullState: boolean
+}
+
+export function previewSafeToSpend(
+  input: PreviewSafeToSpendInput,
+): PreviewSafeToSpendResult {
+  const { monthlyAllowance, weekendAllocation, today } = input
+
+  const isNullState = monthlyAllowance <= 0
+  const yearMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  const weeksInMonthN = weeksInMonth(yearMonth)
+  const workdaysRemainingN = workdaysRemaining(today)
+
+  // Clamp at 0 (matches computeSafeToSpend's `isNegativePool ? 0 : ...` branch):
+  // a weekend allocation larger than the personal pool means the workweek has
+  // nothing to divide, not a negative workweek pool.
+  const monthlyDiscretionary = Math.max(0, monthlyAllowance - weekendAllocation)
+  const weekPool = Math.floor(monthlyDiscretionary / weeksInMonthN)
+  const todayCeiling =
+    workdaysRemainingN > 0 ? Math.floor(weekPool / workdaysRemainingN) : 0
+
+  return {
+    weeksInMonth: weeksInMonthN,
+    workdaysRemaining: workdaysRemainingN,
+    monthlyDiscretionary,
+    weekPool,
+    todayCeiling,
+    isNullState,
+  }
+}
+
 // The whole derivation from a raw ledger: filter this week's draws, total them,
 // compute. Shared by the AI context block and the check_affordability tool so a
 // verdict can never disagree with the numbers the same turn just quoted — a

@@ -1,87 +1,111 @@
 # Current Session
 
-> **STALE — do not treat as the current handoff.** This file was restored on
-> 2026-07-31 from a `git stash` taken at `77c4491`, which is 142 commits behind
-> `main`. The "Phase 3 shell/purge" below is the paper/ink light-theme line that
-> lived only in that stash; it is **not** the Phase 3 that shipped on `main`
-> (the Today screen rebuild, PR #23). The tracked half of that stash was never
-> restored and conflicts with the merged Phase 3/4 work.
->
-> For actual current state read, in order:
-> `docs/plans/2026-07-25-sprint-1-builder-brief.md` (live queue — Sprint 1
-> tasks 2–5 open), then `BACKLOG.md` (historical, every phase shipped).
-> Suite is green at 256 passing.
-
-**Date:** 2026-07-27  
-**Agent:** Hermes  
-**Status:** Phase 3 shell/purge in progress
+**Date:** 2026-08-25
+**Branch:** `claude/fi-dashboard-safe-to-spend-ot3w4b`
+**Status:** Path 2 setup merged with T5 onboarding; browser walkthrough done.
 
 ---
 
 ## Summary
 
-Phase 0–3 design-system migration mostly done.
+Merged `origin/claude/fi-dashboard-safe-to-spend-ot3w4b` (which had gained the
+T5 onboarding work via PR #57) into the local path-2 commit, then verified the
+Quick setup flow in a real browser for the first time.
 
-Completed this round:
-- searched for remaining hard-coded dark/red surfaces; exact scan found none for `#ef4444`, `#000`, `var(--bg-*)`, `var(--border-*)`, `var(--ink-*)`
-- already migrated core shell and main screens to paper/ink tokens
-- already migrated and verified:
-  - `src/index.css`
-  - `index.html`
-  - `vite.config.ts`
-  - `src/App.tsx`
-  - `src/components/TabBar.tsx`
-  - `src/components/FormField.tsx`
-  - `src/components/FigureCard.tsx`
-  - `src/components/ConfidenceDot.tsx`
-  - `src/components/Skeleton.tsx`
-  - `src/components/EmptyState.tsx`
-  - `src/components/InformBanner.tsx`
-  - `src/features/home/HomeScreen.tsx`
-  - `src/features/home/NWChart.tsx`
-  - `src/features/budget/weekly/SafeToSpendScreen.tsx`
-  - `src/features/budget/monthly/MonthlyScreen.tsx`
-  - `src/features/budget/yearly/YearlyScreen.tsx`
-  - `src/features/auth/AuthScreen.tsx`
-  - `src/features/chat/ChatScreen.tsx`
-  - `src/features/reconcile/ReconcileEntryScreen.tsx`
-  - `src/features/reconcile/ReconcileConfirmScreen.tsx`
-  - `src/features/assets/AssetsScreen.tsx`
-  - `src/features/assets/AssetForm.tsx`
-  - `src/features/decide/DecideScreen.tsx`
-  - `src/features/decide/SpendingLens.tsx`
-  - `src/features/budget/BudgetScreen.tsx`
-  - `src/features/budget/TransactionHistory.tsx`
-  - `src/features/decide/IncomeLog.tsx`
-  - `src/components/QuickLogFAB.tsx`
-  - `src/features/more/RecurringRegister.tsx`
-  - `src/features/more/RestoreBackup.tsx`
-- verification still passes after purge
+Two lines of work now sit on this branch:
 
-## Files Changed
+1. **Path 2 — live-preview safe-to-spend setup** (`95ee01e`, this session's
+   local commit). Quick setup's "first account" sheet is replaced by a 3-field
+   sheet (take-home, monthly allowance, weekend) with a preview that recomputes
+   the daily ceiling on every keystroke. Finish writes 1 allowance row + 1 seed
+   income row with rollback on partial failure. Full setup untouched.
 
-- `docs/session.md`
-- plus the files listed above in prior session notes
+2. **T5 — onboarding state, snooze, wizard entry step** (PR #57, merged
+   remotely). `resolveWizardStep`, `onboardingSnooze`, `activeTab` jump target,
+   plus the `CLAUDE.md` correction below.
 
-## Why
+## The merge
 
-- Keep design-system migration aligned with spec without breaking runtime
-- Replace legacy dark shell with light paper/ink baseline
-- Remove red error styling and black-on-amber hard-codes so system palette is consistent
+Only `docs/session.md` conflicted (two handoffs describing different work — this
+file is the resolution). `OnboardingWizard.tsx` auto-merged cleanly and was
+read line-by-line afterwards to confirm the semantics survived: T5's
+`resolveWizardStep` and entry-step logic are intact, and the `mode === 'quick'`
+branch renders `<SafeToSpendSetupSheet>` as path 2 intended. Every step body is
+still gated on `mode === 'full'`, so a T5 jump into a step number cannot
+resurrect the legacy quick-path sheet.
+
+Also removed a duplicated "Path 2 wiring note" comment block in
+`OnboardingWizard.tsx` — it was copy-pasted twice in `95ee01e` (once above
+`createFirstAccount`, once above `handleFinish`). Kept the one above
+`handleFinish`, where the removed helpers used to live.
+
+## The type gate was vacuous — re-verified
+
+T5's session note found that `npx tsc --noEmit` is a **silent no-op** here: the
+root `tsconfig.json` is `"files": []` plus project references, so plain `tsc`
+resolves zero inputs and always exits 0. The correct command is
+`npx tsc -b --noEmit`.
+
+Path 2 (`95ee01e`) was originally verified with the no-op command, so its
+"tsc clean" claim was unearned. Re-checked this session with `tsc -b --noEmit`
+against the merged tree — genuinely clean.
+
+## Browser walkthrough — path 2, first real run
+
+The live UI is behind Supabase sign-in → PIN → AppShell, so the sheet was driven
+directly through a throwaway Vite entry page (deleted afterwards; the tree is
+clean). What was confirmed on Tue 2026-08-25:
+
+| check | result |
+|---|---|
+| Sheet renders (3 fields, hints, preview, Finish) | pass |
+| Null state before input | "Fill in take-home and monthly allowance…" |
+| Preview after allowance `2.500.000` | ~ Rp 156.250/workday, 4 workdays left |
+| Preview after weekend `800.000` | ~ Rp 106.250/workday, 4 workdays left |
+| Finish with take-home empty | blocked, no write, error names the field |
+| Finish with all three filled | `onComplete` fired |
+| Dexie after Finish | 1 allowance row, 1 income row, `setup_complete=true` |
+| Console / server errors | none |
+
+Ceiling math checks by hand: (2.500.000 − 800.000) ÷ 4 weeks ÷ 4 workdays =
+106.250.
+
+**Preview-vs-gauge parity** — the one thing the browser cannot show behind the
+auth wall — was proven with a scratch test (since deleted): feeding the
+persisted allowance into the real `computeSafeToSpend` (no recurring items, 0
+spend) returns the same `todayCeiling`, `weekPool`, and `remainingWorkdays` as
+`previewSafeToSpend`. The preview does not over-promise relative to the gauge.
+
+## Verification
+
+- `npx tsc -b --noEmit` — clean (the real gate, not the no-op form)
+- `npx vitest run` — green
+- `npx biome lint src` — no new errors in touched files
+- Dev-DB rows written during the walkthrough were cleared afterwards, so a
+  fresh `npm run dev` still starts un-onboarded
+
+## Still unverified
+
+The wizard-level wiring — that `mode === 'quick'` is actually reachable from the
+live entry picker, and that the Today tab renders after `onComplete` — is behind
+the auth wall and needs a signed-in pass.
 
 ## Remaining Tasks
 
-- visual pass in preview for 390px-first layout
-- decide whether to continue with deeper token refactor in remaining screens/components or stop at current baseline
-- migrate any remaining legacy dark tokens if they appear in future scans
-- optionally add machine checks for banned hard colors / banned dark shell tokens
+- Sprint 1 queue: `docs/plans/2026-07-25-sprint-1-builder-brief.md` — Task 2
+  (overdraft split), Task 3 (Explain My Number), Task 4 (import reliability)
+  still open. Task 1 and Task 5 have landed.
+- Run the chat error-classification UAT
+  (`docs/uat-chat-error-classification-v3.md`) — needs
+  `supabase functions deploy anthropic-proxy` first.
+- 3-tile welcome screen (paths ①/②/③) — separate UX ticket, unstarted.
+- Preview copy is hardcoded English in v1; translate once stable.
 
 ## Known Issues / Risks
 
-- legacy dark token variables remain in `src/index.css` for compatibility during migration
-- some screens still may mix legacy and new tokens in less-obvious places; future exact scans should catch them
-- app preview was previously opened at `http://127.0.0.1:5174/`
-
-## Suggested Next Task
-
-Open preview and do visual QA, or continue token sweep on remaining specialized screens if any new exact hits appear.
+- Treat any "tsc clean" claim in commits before `b25a998` as unverified — a
+  retroactive check of the three main candidates came back clean, so nothing
+  appears to have slipped through in practice.
+- ~220 pre-existing biome lint errors remain out of scope (untouched files).
+- `npx biome check src` reports ~408 on a Windows checkout; the extra ~188 are
+  CRLF artifacts, not code problems. Prefer `biome lint`.
