@@ -6,6 +6,8 @@ import { usePinStore } from '@stores/pinStore'
 
 // Re-lock the PIN gate when the app returns after this long in the background.
 const RELOCK_AFTER_MS = 60_000
+// Deep link fired by the "Add expense" home-screen shortcut (res/xml/shortcuts.xml).
+const ADD_EXPENSE_URL = 'com.fidashboard.app://add-expense'
 
 /** Android-only behaviour the browser gets for free (or never needs). */
 export function initNativeShell() {
@@ -37,6 +39,12 @@ export function initNativeShell() {
     if (app.onboardingStep !== null) app.closeOnboarding()
     else if (app.activeTab !== 'today') app.setTab('today')
     else CapApp.minimizeApp()
+  })
+
+  // Covers cold start too: BridgeActivity replays the launch intent as a
+  // retained appUrlOpen event, so no getLaunchUrl() (it would double-fire).
+  CapApp.addListener('appUrlOpen', ({ url }) => {
+    if (url.startsWith(ADD_EXPENSE_URL)) useAppStore.getState().requestAdd()
   })
 
   let backgroundedAt = 0

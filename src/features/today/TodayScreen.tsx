@@ -13,8 +13,9 @@ import type { Transaction } from '@db/types'
 import { isWeekDraw } from '@engine/safeToSpend'
 import { SpendingLens } from '@features/decide/SpendingLens'
 import { isoWeekEnd, isoWeekStart, todayISO } from '@lib/dates'
+import { useAppStore } from '@stores/appStore'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAccountBalances } from '../../hooks/useAccountBalances'
 import { useDailyLeftover } from '../../hooks/useDailyLeftover'
 import { useSafeToSpend } from '../../hooks/useSafeToSpend'
@@ -85,6 +86,15 @@ export function TodayScreen() {
   // <SpendingLens> component the Decide sheet uses — no logic duplicated,
   // just a second door into it, right next to the standing strip.
   const [lensOpen, setLensOpen] = useState(false)
+
+  // Home-screen "Add expense" shortcut lands here via the app store.
+  const addRequested = useAppStore((s) => s.addRequested)
+  const clearAddRequest = useAppStore((s) => s.clearAddRequest)
+  useEffect(() => {
+    if (!addRequested) return
+    clearAddRequest()
+    setForm({ mode: 'out' })
+  }, [addRequested, clearAddRequest])
 
   const isToday = day === todayISO()
   const bounds = scopeBounds(scope, day)

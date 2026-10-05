@@ -4,4 +4,6 @@
     <string name="title_activity_main">FI Dashboard</string>
     <string name="package_name">com.fidashboard.app</string>
     <string name="custom_url_scheme">com.fidashboard.app</string>
+    <string name="shortcut_add_expense_short">Add expense</string>
+    <string name="shortcut_add_expense_long">Add an expense</string>
 </resources>

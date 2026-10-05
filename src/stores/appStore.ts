@@ -13,6 +13,10 @@ interface AppState {
   // the wizard is not being requested. A persisted draft still wins over this
   // step inside the wizard (FR-1.3b) — this is a request, not a command.
   onboardingStep: number | null
+  // "Open the expense form" request from outside the Today screen (the
+  // Android home-screen shortcut). Today consumes it on mount/update, so it
+  // survives the PIN gate and first sync.
+  addRequested: boolean
 
   setTab: (t: Tab) => void
   setBudgetHorizon: (h: BudgetHorizon) => void
@@ -20,6 +24,8 @@ interface AppState {
   dismissGoldNudge: () => void
   openOnboarding: (step: number) => void
   closeOnboarding: () => void
+  requestAdd: () => void
+  clearAddRequest: () => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -28,6 +34,7 @@ export const useAppStore = create<AppState>((set) => ({
   showIOSBanner: false,
   showGoldNudge: false,
   onboardingStep: null,
+  addRequested: false,
 
   setTab: (activeTab) => set({ activeTab }),
   setBudgetHorizon: (budgetHorizon) => set({ budgetHorizon }),
@@ -35,4 +42,7 @@ export const useAppStore = create<AppState>((set) => ({
   dismissGoldNudge: () => set({ showGoldNudge: false }),
   openOnboarding: (step) => set({ activeTab: 'more', onboardingStep: step }),
   closeOnboarding: () => set({ onboardingStep: null }),
+  // A reopened wizard keeps its draft, so closing it here loses nothing.
+  requestAdd: () => set({ activeTab: 'today', onboardingStep: null, addRequested: true }),
+  clearAddRequest: () => set({ addRequested: false }),
 }))
