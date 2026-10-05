@@ -6,6 +6,7 @@ import { DecideScreen } from '@features/decide/DecideScreen'
 import { IncomeLog } from '@features/decide/IncomeLog'
 import { useI18n } from '@i18n/index'
 import { hasPin } from '@lib/crypto'
+import { saveTextFile } from '@lib/native'
 import { supabase } from '@lib/supabaseClient'
 import { useAppStore } from '@stores/appStore'
 import { useReconcileStore } from '@stores/reconcileStore'
@@ -108,16 +109,12 @@ export function MoreScreen() {
       },
     }
 
-    const blob = new Blob([JSON.stringify(envelope, null, 2)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `fi-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    await settingsRepo.set('last_exported_at', new Date().toISOString())
+    const saved = await saveTextFile(
+      `fi-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(envelope, null, 2),
+      'application/json',
+    )
+    if (saved) await settingsRepo.set('last_exported_at', new Date().toISOString())
   }
 
   function handleReconcile() {

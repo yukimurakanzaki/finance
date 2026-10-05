@@ -73,6 +73,7 @@ See `docs/architecture.md` for full system overview, Mermaid diagrams, module de
 npm run dev          # Start Vite dev server
 npm run build        # tsc -b && vite build
 npm run preview      # Preview production build
+npm run android:apk  # Web build + cap sync + signed release APK (android/app/build/outputs/apk/release/)
 
 # Testing
 npx vitest run       # Run all tests (engine golden suite + integration)

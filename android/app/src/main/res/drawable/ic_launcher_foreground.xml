@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Safe-to-spend gauge: dim track, amber "safe" arc, needle at its edge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M36.68,68 A20,20 0 1,1 71.32,68"
+        android:strokeColor="#3D2900"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M36.68,68 A20,20 0 0,1 64,40.68"
+        android:strokeColor="#F0A500"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,58 L60.5,46.74"
+        android:strokeColor="#E8ECF3"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,54.5 a3.5,3.5 0 1,0 0.01,0 z"
+        android:fillColor="#E8ECF3" />
+</vector>

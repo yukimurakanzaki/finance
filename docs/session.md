@@ -1,8 +1,22 @@
 # Current Session
 
-**Date:** 2026-08-25
+**Date:** 2026-10-05
 **Branch:** `claude/fi-dashboard-safe-to-spend-ot3w4b`
-**Status:** Path 2 setup merged with T5 onboarding; browser walkthrough done.
+**Status:** Android APK shell added (Capacitor 8); signed release APK builds and runs.
+
+---
+
+## Latest update — Android APK (Capacitor)
+
+Wrapped the existing PWA with Capacitor 8 (`capacitor.config.json`, `android/`). Same bundle, same Supabase backend; no engine/sync/schema change.
+
+- **Build:** `npm run android:apk` → `android/app/build/outputs/apk/release/app-release.apk` (Windows script; ~3 MB). Needs `JAVA_HOME` = Android Studio JBR.
+- **Toolchain gotchas:** Gradle wrapper bumped to 9.3.1 (Gradle 8.14 can't run on the JBR's JDK 25). Capacitor plugins compile with a Java 21 toolchain, so `android/settings.gradle` applies the foojay resolver to auto-provision one.
+- **Signing:** `android/fi-dashboard-release.jks` + `android/keystore.properties` (both gitignored). Back them up — every future update must be signed with this key or users must uninstall (local data then re-pulls from cloud).
+- **Native behaviour** (`src/nativeShell.ts`, Android only): hardware back closes an open BottomSheet → closes a reopened wizard → returns to Today → backgrounds the app; PIN gate re-locks after 60 s in background; status/nav icon style follows the theme. Service worker is skipped on native (it would pin the old bundle after an APK update).
+- **Backup export** (`saveTextFile` in `src/lib/native.ts`): WebView ignores `<a download>`, so native writes to cache and opens the Android share sheet; cancel leaves `last_exported_at` untouched.
+- **Look:** adaptive launcher icon (amber safe-to-spend gauge on `--bg-0`, monochrome-themed), dark splash, edge-to-edge with SystemBars `insetsHandling: css` (older WebViews < 140 are padded on a dark window background).
+- **Verified** on MuMu emulator (Android 12, WebView 110) over CDP: native platform + plugins load, no SW, back-button chain, Filesystem + share sheet + cancel path. `tsc -b` clean, vitest 473/473, biome clean on touched files. Authed screens were not driven (prod sign-in only).
 
 ---
 

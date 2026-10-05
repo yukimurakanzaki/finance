@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FI Dashboard</string>
+    <string name="title_activity_main">FI Dashboard</string>
+    <string name="package_name">com.fidashboard.app</string>
+    <string name="custom_url_scheme">com.fidashboard.app</string>
+</resources>

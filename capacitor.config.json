@@ -1,0 +1,13 @@
+{
+  "appId": "com.fidashboard.app",
+  "appName": "FI Dashboard",
+  "webDir": "dist",
+  "backgroundColor": "#090b10",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

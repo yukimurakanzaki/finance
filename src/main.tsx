@@ -4,11 +4,15 @@ import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import { App } from './App'
 import { requestStoragePersistence } from '@lib/storage'
+import { isNative } from '@lib/native'
 import { settingsRepo } from '@db/repositories/settings.repo'
 import { useReconcileStore } from '@stores/reconcileStore'
+import { initNativeShell } from './nativeShell'
 
-// Register service worker
-registerSW({ immediate: true })
+// Register service worker — web only. The Android shell serves the bundle
+// from the APK; a SW there would keep serving the old bundle after an update.
+if (isNative) initNativeShell()
+else registerSW({ immediate: true })
 
 // Bootstrap
 async function bootstrap() {
